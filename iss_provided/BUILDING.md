@@ -1,15 +1,13 @@
 # Building bare-metal project programs
 
-Release 1.1, November 3, 2026. The supplied assembly and C examples build directly in
-Compiler Explorer. The renamed C++ templates can be built locally with the optional
-offline helper below and GNU Arm C++ (arm-none-eabi-g++). The target programs have no
-standard library, libgcc, heap or operating system. A compiler and the supplied small
-runtime block are sufficient.
+Release 1.1, November 3, 2026. Both assembly and C build directly in Compiler
+Explorer. The target programs have no standard library, libgcc, heap or operating
+system. A compiler and the supplied small runtime block are sufficient.
 
 | Template | Link | What it produces |
 | --- | --- | --- |
 | Thumb assembly | https://godbolt.org/z/e8asPbvj7 | Linked image and readelf section dump |
-| Bare-metal C reference | https://godbolt.org/z/bGc7P8YEf | Linked image and readelf section dump, with no libraries |
+| Bare-metal C | https://godbolt.org/z/bGc7P8YEf | Linked image and readelf section dump, with no libraries |
 | Thumb and RV32I comparison | https://godbolt.org/z/jYG4v53bn | Unlinked objects and .text sizes for the same functions |
 
 The executable templates use ARM GCC 13.2.0 (unknown-eabi), ID `carmug1320`.
@@ -17,7 +15,7 @@ The comparison adds RISC-V (32-bits) GCC 13.2.0, ID `rv32-cgcc1320`.
 
 ## Build in the browser
 
-1. Open the assembly or C reference link and replace only the program portion. Keep the
+1. Open the assembly or C link and replace only the program portion. Keep the
    vector table/startup code and fixed build flags.
 2. Wait for the compiler and readelf pane. Both execution templates enable Link
    to binary and run readelf with `-x .vectors -x .text -x .rodata -x .data`.
@@ -30,10 +28,9 @@ selector is C with `-x assembler`, and the comment prevents Compiler Explorer
 from appending a C main stub. The comparison link produces object files only;
 its output is not an executable dump.
 
-## Bare-metal C/C++ runtime contract
+## Bare-metal C contract
 
-Copy `templates/c_template.cpp` and keep its runtime block. For a local C++ build, use
-`arm-none-eabi-g++` through the helper below. It supplies the vector
+Copy `templates/c_template.c` and keep its runtime block. It supplies the vector
 table, `_start`, BSS clearing, a call to `main(void)`, EXIT on return, and direct
 SVC wrappers. The dump loader already loads initialized .data at its RAM address.
 There is no CRT or library startup code.
@@ -93,7 +90,7 @@ binutils targeting arm-none-eabi; no target libraries are required. The helper w
 tested with Arm GNU Toolchain 13.2.Rel1 (GCC 13.2.1).
 
 ```sh
-python3 tools/build_dump.py templates/c_template.cpp --toolchain /path/to/toolchain/bin
+python3 tools/build_dump.py templates/c_template.c --toolchain /path/to/toolchain/bin
 ```
 
 The helper also accepts .s files. Omit --toolchain if the tools are on PATH.
@@ -105,7 +102,7 @@ compiler. The host simulator may use its normal standard library.
 ## Reproducible comparison measurements
 
 Place only the measured function and its own helpers in the comparison source.
-Use the same source for both architectures with `-O2 -ffreestanding -fno-builtin`,
+Use the same C source for both architectures with `-O2 -ffreestanding -fno-builtin`,
 plus `-mcpu=cortex-m0 -mthumb` or `-march=rv32i -mabi=ilp32`. No startup, I/O or
 library code belongs in the function-only object used for .text measurements.
 For hand-written functions, use -x assembler with the corresponding compiler;

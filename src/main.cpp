@@ -1,6 +1,5 @@
-// Asked ChatGPT to modify the file so that it is compatible with C++ instead of C
-/* iss.cpp -- CSCE 2303 Cortex-M0 simulator skeleton.
-   Build: g++ -O2 -Wall -o iss iss.cpp      Run: ./iss prog.dump */
+/* iss.c -- CSCE 2303 Cortex-M0 simulator skeleton.
+   Build: gcc -O2 -Wall -o iss iss.c      Run: ./iss prog.dump */
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
