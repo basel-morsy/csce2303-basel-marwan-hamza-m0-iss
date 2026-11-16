@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
+#include "execution.cpp"
 
 #define ROM_BASE  0x00000000u
 #define ROM_SIZE  (1u << 20)              /* 1 MB   */
@@ -87,7 +88,6 @@ void reset(void)
 }
 
 void set_nz(uint32_t x) { N = x >> 31; Z = (x == 0); }
-
 void svc(int n)
 {
     switch (n) {
