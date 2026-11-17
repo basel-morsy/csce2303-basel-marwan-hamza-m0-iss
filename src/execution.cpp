@@ -389,7 +389,30 @@ void mvns(Instruction instruction) {
 }
 
 //Member B
+uint32_t read_reg(uint8_t n) {
+    if(n==15) {
+        return r[15]+4;
+    }
+    return r[n];
+}
+
+//Member B
+void write_reg_hi(uint8_t n,uint32_t value) {
+    if(n==15) {
+        next_pc=value&~1u;
+    }
+    else if(n==13) {
+        r[13]=value&~3u;
+    }
+    else {
+        r[n]=value;
+    }
+}
+
+//Member B
 void add_hi(Instruction instruction) {
+    uint32_t result=read_reg(instruction.rd)+read_reg(instruction.rm);
+    write_reg_hi(instruction.rd,result);
 }
 
 //Member B
@@ -404,14 +427,29 @@ void cmp_hi(Instruction instruction) {
 
 //Member B
 void mov_hi(Instruction instruction) {
+    write_reg_hi(instruction.rd,read_reg(instruction.rm));
 }
 
 //Member B
 void bx(Instruction instruction) {
+    uint32_t target=read_reg(instruction.rm);
+
+    if((target&1)==0) {
+        fault("INVSTATE");
+    }
+
+    next_pc=target&~1u;
 }
 
 //Member B
 void blx(Instruction instruction) {
+    uint32_t target = read_reg(instruction.rm);
+    if ((target & 1) == 0) {
+        fault("INVSTATE");
+        return;
+    }
+    r[14] = (r[15] + 4) | 1;
+    next_pc = target & ~1u;
 }
 
 //Member A
@@ -601,8 +639,32 @@ void stm(Instruction instruction) {
 void ldm(Instruction instruction) {
 }
 
+//Member B
+bool condition_passed(uint8_t cond) {
+    switch(cond) {
+        case 0x0: return Z;
+        case 0x1: return !Z;
+        case 0x2: return C;
+        case 0x3: return !C;
+        case 0x4: return N;
+        case 0x5: return !N;
+        case 0x6: return V;
+        case 0x7: return !V;
+        case 0x8: return C&&!Z;
+        case 0x9: return !C||Z;
+        case 0xA: return N==V;
+        case 0xB: return N!=V;
+        case 0xC: return !Z&&N==V;
+        case 0xD: return Z||N!=V;
+        default: return false;
+    }
+}
+
 // Member B
 void b_cond(Instruction instruction) {
+    if(condition_passed(instruction.cond)) {
+        next_pc=r[15]+4+(uint32_t)instruction.imm;
+    }
 }
 
 // stdin with a small buffer for bytes GETINT puts back
@@ -698,10 +760,13 @@ void svc(Instruction instruction) {
 }
 //member B
 void b(Instruction instruction) {
+    next_pc=r[15]+4+(uint32_t)instruction.imm;
 }
 
 //Member B
 void bl(Instruction instruction) {
+    r[14]=(r[15]+4)|1;
+    next_pc=r[15]+4+(uint32_t)instruction.imm;
 }
 
 //function that decides which instruction to execute based on the opcode of the instruction
