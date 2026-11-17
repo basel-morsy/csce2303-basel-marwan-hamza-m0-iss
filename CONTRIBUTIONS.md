@@ -23,5 +23,9 @@ Moreover, I also wrote the push and pop functions.
 ## Marwan (Member C: loader, memory, reset, faults, SVC services, trace and command line)
 
 ### CP1:
+For CP1, I wrote my Thumb program, which is Question 5b of Homework 3 (GCD), in `csce2303-m0-iss-student-cpp/csce2303-m0-iss-student-v1.1/Programs/CP1/Ass3Q5B.s` with its dump.
 
 ### CP2:
+For CP2, I wrote the simulator's driver in `src/main.cpp`: the fetch loop (`step()`), which fetches, decodes and executes one instruction and moves pc on, together with the shared `next_pc` that branches use.
+I also wrote the trace (`--trace`), which records changed registers, memory writes and flags for every instruction, and the command line, with `--disasm`, `--trace`, `--max-instr`, `--seed`, `--cpu` and the exit codes.
+In `src/execution.cpp`, I wrote the `svc` function with the CP2 console services: EXIT, PUTCHAR, PUTS, PUTINT, PUTHEX, GETCHAR and GETINT.
