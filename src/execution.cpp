@@ -1,0 +1,821 @@
+#include "decoder.hpp"
+
+extern uint32_t r[16];
+
+extern int N, Z, C, V;  // including the flags and registers from main to be able to update them
+
+void set_nz(uint32_t x);
+
+uint32_t read_mem(uint32_t addr, int size);
+void write_mem(uint32_t addr, uint32_t v, int size);
+void fault(const char *kind);
+
+void set_CV_add(uint32_t a,uint32_t b,uint32_t result) {
+    C=(uint64_t)a+b>0xFFFFFFFF;
+    V=(~(a^b)&(a^result))>>31;
+}
+
+void set_CV_sub(uint32_t a,uint32_t b,uint32_t result) {
+    C=(a>=b);
+    V=((a^b)&(a^result))>>31;
+}
+
+//Functions for each instruction to be called from execute() switch statement
+
+//Member B
+void lsls_imm(Instruction instruction) {
+    uint32_t value=r[instruction.rm];
+    unsigned amount=instruction.imm;
+
+    if(amount!=0) {
+        C=(value>>(32-amount))&1;
+        value=value<<amount;
+    }
+
+    r[instruction.rd]=value;
+    set_nz(value);
+}
+//Member B
+void lsrs_imm(Instruction instruction) {
+    uint32_t value=r[instruction.rm];
+    unsigned amount=instruction.imm;
+
+    if(amount==0) {
+        amount=32;
+    }
+
+    C=(value>>(amount-1))&1;
+
+    if(amount==32) {
+        value=0;
+    }
+    else {
+        value=value>>amount;
+    }
+
+    r[instruction.rd]=value;
+    set_nz(value);
+}
+
+//Member B
+void asrs_imm(Instruction instruction) {
+    uint32_t value=r[instruction.rm];
+    unsigned amount=instruction.imm;
+
+    if(amount==0) {
+        amount=32;
+    }
+
+    C=(value>>(amount-1))&1;
+
+    if(amount==32) {
+        if(value&0x80000000u) {
+            value=0xFFFFFFFFu;
+        }
+        else {
+            value=0;
+        }
+    }
+    else {
+        uint32_t result=value>>amount;
+
+        if(value&0x80000000u) {
+            result=result|(0xFFFFFFFFu<<(32-amount));
+        }
+
+        value=result;
+    }
+
+    r[instruction.rd]=value;
+    set_nz(value);
+}
+
+//Member B
+void adds_reg(Instruction instruction) {
+    uint32_t a=r[instruction.rn];
+    uint32_t b=r[instruction.rm];
+
+    r[instruction.rd]=a+b;
+
+    set_nz(r[instruction.rd]);
+    set_CV_add(a,b,r[instruction.rd]);
+}
+
+//Member B
+void subs_reg(Instruction instruction) {
+    uint32_t a=r[instruction.rn];
+    uint32_t b=r[instruction.rm];
+
+    r[instruction.rd]=a-b;
+
+    set_nz(r[instruction.rd]);
+    set_CV_sub(a,b,r[instruction.rd]);
+}
+
+//Member B
+void adds_imm3(Instruction instruction) {
+    uint32_t a=r[instruction.rn];
+    uint32_t b=(uint32_t)instruction.imm;
+
+    r[instruction.rd]=a+b;
+
+    set_nz(r[instruction.rd]);
+    set_CV_add(a,b,r[instruction.rd]);
+}
+
+//Member B
+void subs_imm3(Instruction instruction) {
+    uint32_t a=r[instruction.rn];
+    uint32_t b=(uint32_t)instruction.imm;
+
+    r[instruction.rd]=a-b;
+
+    set_nz(r[instruction.rd]);
+    set_CV_sub(a,b,r[instruction.rd]);
+}
+
+//Member B
+void movs_imm(Instruction instruction) {
+    r[instruction.rd]=(uint32_t)instruction.imm;
+    set_nz(r[instruction.rd]);
+}
+
+//Member B
+void cmp_imm(Instruction instruction) {
+    uint32_t a=r[instruction.rd];
+    uint32_t b=(uint32_t)instruction.imm;
+    uint32_t result=a-b;
+
+    set_nz(result);
+    set_CV_sub(a,b,result);
+}
+
+//Member B
+void adds_imm8(Instruction instruction) {
+    uint32_t a=r[instruction.rd];
+    uint32_t b=(uint32_t)instruction.imm;
+
+    r[instruction.rd]=a+b;
+
+    set_nz(r[instruction.rd]);
+    set_CV_add(a,b,r[instruction.rd]);
+}
+
+//Member B
+void subs_imm8(Instruction instruction) {
+    uint32_t a=r[instruction.rd];
+    uint32_t b=(uint32_t)instruction.imm;
+
+    r[instruction.rd]=a-b;
+
+    set_nz(r[instruction.rd]);
+    set_CV_sub(a,b,r[instruction.rd]);
+}
+
+//Member B
+void ands(Instruction instruction) {
+    r[instruction.rd]=r[instruction.rd]&r[instruction.rm];
+    set_nz(r[instruction.rd]);
+}
+
+//Member B
+void eors(Instruction instruction) {
+    r[instruction.rd]=r[instruction.rd]^r[instruction.rm];
+    set_nz(r[instruction.rd]);
+}
+
+//Member B
+void lsls_reg(Instruction instruction) {
+    uint32_t value=r[instruction.rd];
+    unsigned amount=r[instruction.rm]&0xFF;
+
+    if(amount!=0) {
+        if(amount<32) {
+            C=(value>>(32-amount))&1;
+            value=value<<amount;
+        }
+        else if(amount==32) {
+            C=value&1;
+            value=0;
+        }
+        else {
+            C=0;
+            value=0;
+        }
+    }
+
+    r[instruction.rd]=value;
+    set_nz(value);
+}
+
+//Member B
+void lsrs_reg(Instruction instruction) {
+    uint32_t value=r[instruction.rd];
+    unsigned amount=r[instruction.rm]&0xFF;
+
+    if(amount!=0) {
+        if(amount<32) {
+            C=(value>>(amount-1))&1;
+            value=value>>amount;
+        }
+        else if(amount==32) {
+            C=(value>>31)&1;
+            value=0;
+        }
+        else {
+            C=0;
+            value=0;
+        }
+    }
+
+    r[instruction.rd]=value;
+    set_nz(value);
+}
+
+//Member B
+void asrs_reg(Instruction instruction) {
+    uint32_t value=r[instruction.rd];
+    unsigned amount=r[instruction.rm]&0xFF;
+
+    if(amount!=0) {
+        if(amount<32) {
+            C=(value>>(amount-1))&1;
+        }
+        else {
+            C=(value>>31)&1;
+        }
+
+        if(amount>=32) {
+            if(value&0x80000000u) {
+                value=0xFFFFFFFFu;
+            }
+            else {
+                value=0;
+            }
+        }
+        else {
+            uint32_t result=value>>amount;
+
+            if(value&0x80000000u) {
+                result=result|(0xFFFFFFFFu<<(32-amount));
+            }
+
+            value=result;
+        }
+    }
+
+    r[instruction.rd]=value;
+    set_nz(value);
+}
+
+//Member B
+void adcs(Instruction instruction) {
+    uint32_t a=r[instruction.rd];
+    uint32_t b=r[instruction.rm];
+    uint32_t carry_in=C;
+
+    uint64_t result=(uint64_t)a+b+carry_in;
+
+    r[instruction.rd]=(uint32_t)result;
+
+    set_nz(r[instruction.rd]);
+    C=(result>>32)&1;
+
+    int64_t signed_result=(int64_t)(int32_t)a+(int64_t)(int32_t)b+carry_in;
+    V=(signed_result>INT32_MAX||signed_result<INT32_MIN);
+}
+
+//Member B
+void sbcs(Instruction instruction) {
+    uint32_t a=r[instruction.rd];
+    uint32_t b=r[instruction.rm];
+    uint32_t borrow_in=1-C;
+
+    uint64_t subtrahend=(uint64_t)b+borrow_in;
+
+    r[instruction.rd]=(uint32_t)((uint64_t)a-subtrahend);
+
+    set_nz(r[instruction.rd]);
+    C=((uint64_t)a>=subtrahend);
+
+    int64_t signed_result=(int64_t)(int32_t)a-(int64_t)(int32_t)b-borrow_in;
+    V=(signed_result>INT32_MAX||signed_result<INT32_MIN);
+}
+
+//Member B
+void rors(Instruction instruction) {
+    uint32_t value=r[instruction.rd];
+    unsigned amount=r[instruction.rm]&0xFF;
+
+    if(amount!=0) {
+        amount=amount%32;
+
+        if(amount!=0) {
+            value=(value>>amount)|(value<<(32-amount));
+        }
+
+        C=(value>>31)&1;
+    }
+
+    r[instruction.rd]=value;
+    set_nz(value);
+}
+
+//Member B
+void tst(Instruction instruction) {
+    uint32_t result=r[instruction.rd]&r[instruction.rm];
+    set_nz(result);
+}
+
+//Member B
+void negs(Instruction instruction) {
+    uint32_t a=r[instruction.rm];
+    uint32_t result=0-a;
+
+    r[instruction.rd]=result;
+
+    set_nz(result);
+    C=(a==0);
+    V=(a==0x80000000u);
+}
+
+//Member B
+void cmp_reg(Instruction instruction) {
+    uint32_t a=r[instruction.rd];
+    uint32_t b=r[instruction.rm];
+    uint32_t result=a-b;
+
+    set_nz(result);
+    set_CV_sub(a,b,result);
+}
+
+//Member B
+void cmn(Instruction instruction) {
+    uint32_t a=r[instruction.rd];
+    uint32_t b=r[instruction.rm];
+    uint32_t result=a+b;
+
+    set_nz(result);
+    set_CV_add(a,b,result);
+}
+
+//Member B
+void orrs(Instruction instruction) {
+    r[instruction.rd]=r[instruction.rd]|r[instruction.rm];
+    set_nz(r[instruction.rd]);
+}
+
+//Member B
+void muls(Instruction instruction) {
+    r[instruction.rd]=r[instruction.rd]*r[instruction.rm];
+    set_nz(r[instruction.rd]);
+}
+
+//Member B
+void bics(Instruction instruction) {
+    r[instruction.rd]=r[instruction.rd]&~r[instruction.rm];
+    set_nz(r[instruction.rd]);
+}
+
+//Member B
+void mvns(Instruction instruction) {
+    r[instruction.rd]=~r[instruction.rm];
+    set_nz(r[instruction.rd]);
+}
+
+//Member B
+void add_hi(Instruction instruction) {
+}
+
+//Member B
+void cmp_hi(Instruction instruction) {
+    uint32_t a=r[instruction.rd];
+    uint32_t b=r[instruction.rm];
+    uint32_t result=a-b;
+
+    set_nz(result);
+    set_CV_sub(a,b,result);
+}
+
+//Member B
+void mov_hi(Instruction instruction) {
+}
+
+//Member B
+void bx(Instruction instruction) {
+}
+
+//Member B
+void blx(Instruction instruction) {
+}
+
+//Member A
+void ldr_lit(Instruction instruction) {
+    uint32_t addr = ((r[15] + 4) & ~3u) + instruction.imm;  // pc + 4 rounded down to a multiple of 4
+    r[instruction.rd] = read_mem(addr, 4);
+}
+
+//Member A
+void str_reg(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + r[instruction.rm];
+    write_mem(addr, r[instruction.rd], 4);
+}
+
+//Member A
+void strh_reg(Instruction instruction) {
+}
+
+//Member A
+void strb_reg(Instruction instruction) {
+}
+
+//Member A
+void ldrsb_reg(Instruction instruction) {
+}
+
+// Member A
+void ldr_reg(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + r[instruction.rm];
+    r[instruction.rd] = read_mem(addr, 4);
+}
+
+// Member A
+void ldrh_reg(Instruction instruction) {
+}
+
+// Member A
+void ldrb_reg(Instruction instruction) {
+}
+
+// Member A
+void ldrsh_reg(Instruction instruction) {
+}
+
+// Member A
+void str_imm(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + instruction.imm;
+    write_mem(addr, r[instruction.rd], 4);
+}
+
+// Member A
+void ldr_imm(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + instruction.imm;
+    r[instruction.rd] = read_mem(addr, 4);
+}
+
+// Member A
+void strb_imm(Instruction instruction) {
+}
+
+// Member A
+void ldrb_imm(Instruction instruction) {
+}
+
+// Member A
+void strh_imm(Instruction instruction) {
+}
+
+// Member A
+void ldrh_imm(Instruction instruction) {
+}
+
+// Member A
+void str_sp(Instruction instruction) {
+    uint32_t addr = r[13] + instruction.imm;
+    write_mem(addr, r[instruction.rd], 4);
+}
+
+// Member A
+void ldr_sp(Instruction instruction) {
+    uint32_t addr = r[13] + instruction.imm;
+    r[instruction.rd] = read_mem(addr, 4);
+}
+
+//Member B
+void adr(Instruction instruction) {
+}
+
+//Member B
+void add_rd_sp(Instruction instruction) {
+    r[instruction.rd]=r[13]+(uint32_t)instruction.imm;
+}
+
+//Member B
+void add_sp_imm(Instruction instruction) {
+    r[13]+=(uint32_t)instruction.imm;
+}
+
+//Member B
+void sub_sp_imm(Instruction instruction) {
+    r[13]-=(uint32_t)instruction.imm;
+}
+//Member B
+void sxth(Instruction instruction) {
+    r[instruction.rd]=(uint32_t)(int32_t)(int16_t)(r[instruction.rm]&0xFFFF);
+}
+
+//Member B
+void sxtb(Instruction instruction) {
+    r[instruction.rd]=(uint32_t)(int32_t)(int8_t)(r[instruction.rm]&0xFF);
+}
+
+//Member B
+void uxth(Instruction instruction) {
+    r[instruction.rd]=r[instruction.rm]&0xFFFF;
+}
+
+//Member B
+void uxtb(Instruction instruction) {
+    r[instruction.rd]=r[instruction.rm]&0xFF;
+}
+
+//Member A
+void push(Instruction instruction) {
+    uint8_t count = 0;
+    uint16_t n = instruction.regList;
+    for (uint8_t i = 0; i < 16; i++) {
+        if ((n >> i) & 0x0001) {
+            count++; 
+        } 
+    }
+    uint32_t addr = r[13] - (4 * count);
+    r[13] = r[13] - (4 * count);
+    for (uint8_t i = 0; i < 16; i++) {
+        if ((n >> i) & 0x0001) {
+            write_mem(addr, r[i], 4);
+            addr += 4; 
+        } 
+    }
+}
+
+// Member A
+void pop(Instruction instruction) {
+    uint8_t count = 0;
+    uint32_t value;
+    uint16_t n = instruction.regList;
+    for (uint8_t i = 0; i < 16; i++) {
+        if ((n >> i) & 0x0001) {
+            count++; 
+        } 
+    }
+    uint32_t addr = r[13];
+    for (uint8_t i = 0; i < 8; i++) {
+        if ((n >> i) & 0x0001) {
+            r[i] = read_mem(addr, 4);
+            addr +=4;
+        } 
+    }
+    if ((n >> 15) & 0x0001) {
+        value = read_mem(addr, 4);
+        if ((value & 0x0001) == 0) fault("INVSTATE");
+        next_pc = value & ~1u;      // to clear last bit making it alighned
+    }
+    r[13] = r[13] + 4 * count;
+}
+
+// Member B
+void rev(Instruction instruction) {
+    uint32_t value=r[instruction.rm];
+
+    r[instruction.rd]=
+        ((value&0x000000FFu)<<24)|
+        ((value&0x0000FF00u)<<8)|
+        ((value&0x00FF0000u)>>8)|
+        ((value&0xFF000000u)>>24);
+}
+
+// Member A
+void nop(Instruction instruction) {
+}
+
+// Member A
+void stm(Instruction instruction) {
+}
+
+// Member A
+void ldm(Instruction instruction) {
+}
+
+// Member B
+void b_cond(Instruction instruction) {
+}
+
+// Member C
+void svc(Instruction instruction) {
+}
+//member B
+void b(Instruction instruction) {
+}
+
+//Member B
+void bl(Instruction instruction) {
+}
+
+//function that decides which instruction to execute based on the opcode of the instruction
+void execute(Instruction instruction) {
+    switch(instruction.op) {
+        case Opcode::LSLS_IMM:
+            lsls_imm(instruction);
+            break;
+        case Opcode::LSRS_IMM:
+            lsrs_imm(instruction);
+            break;
+        case Opcode::ASRS_IMM:
+            asrs_imm(instruction);
+            break;
+        case Opcode::ADDS_REG:
+            adds_reg(instruction);
+            break;
+        case Opcode::SUBS_REG:
+            subs_reg(instruction);
+            break;
+        case Opcode::ADDS_IMM3:
+            adds_imm3(instruction);
+            break;
+        case Opcode::SUBS_IMM3:
+            subs_imm3(instruction);
+            break;
+        case Opcode::MOVS_IMM:
+            movs_imm(instruction);
+            break;
+        case Opcode::CMP_IMM:
+            cmp_imm(instruction);
+            break;
+        case Opcode::ADDS_IMM8:
+            adds_imm8(instruction);
+            break;
+        case Opcode::SUBS_IMM8:
+            subs_imm8(instruction);
+            break;
+        case Opcode::ANDS:
+            ands(instruction);
+            break;
+        case Opcode::EORS:
+            eors(instruction);
+            break;
+        case Opcode::LSLS_REG:
+            lsls_reg(instruction);
+            break;
+        case Opcode::LSRS_REG:
+            lsrs_reg(instruction);
+            break;
+        case Opcode::ASRS_REG:
+            asrs_reg(instruction);
+            break;
+        case Opcode::ADCS:
+            adcs(instruction);
+            break;
+        case Opcode::SBCS:
+            sbcs(instruction);
+            break;
+        case Opcode::RORS:
+            rors(instruction);
+            break;
+        case Opcode::TST:
+            tst(instruction);
+            break;
+        case Opcode::NEGS:
+            negs(instruction);
+            break;
+        case Opcode::CMP_REG:
+            cmp_reg(instruction);
+            break;
+        case Opcode::CMN:
+            cmn(instruction);
+            break;
+        case Opcode::ORRS:
+            orrs(instruction);
+            break;
+        case Opcode::MULS:
+            muls(instruction);
+            break;
+        case Opcode::BICS:
+            bics(instruction);
+            break;
+        case Opcode::MVNS:
+            mvns(instruction);
+            break;
+        case Opcode::ADD_HI:
+            add_hi(instruction);
+            break;
+        case Opcode::CMP_HI:
+            cmp_hi(instruction);
+            break;
+        case Opcode::MOV_HI:
+            mov_hi(instruction);
+            break;
+        case Opcode::BX:
+            bx(instruction);
+            break;
+        case Opcode::BLX:
+            blx(instruction);
+            break;
+        case Opcode::LDR_LIT:
+            ldr_lit(instruction);
+            break;
+        case Opcode::STR_REG:
+            str_reg(instruction);
+            break;
+        case Opcode::STRH_REG:
+            strh_reg(instruction);
+            break;
+        case Opcode::STRB_REG:
+            strb_reg(instruction);
+            break;
+        case Opcode::LDRSB_REG:
+            ldrsb_reg(instruction);
+            break;
+        case Opcode::LDR_REG:
+            ldr_reg(instruction);
+            break;
+        case Opcode::LDRH_REG:
+            ldrh_reg(instruction);
+            break;
+        case Opcode::LDRB_REG:
+            ldrb_reg(instruction);
+            break;
+        case Opcode::LDRSH_REG:
+            ldrsh_reg(instruction);
+            break;
+        case Opcode::STR_IMM:
+            str_imm(instruction);
+            break;
+        case Opcode::LDR_IMM:
+            ldr_imm(instruction);
+            break;
+        case Opcode::STRB_IMM:
+            strb_imm(instruction);
+            break;
+        case Opcode::LDRB_IMM:
+            ldrb_imm(instruction);
+            break;
+        case Opcode::STRH_IMM:
+            strh_imm(instruction);
+            break;
+        case Opcode::LDRH_IMM:
+            ldrh_imm(instruction);
+            break;
+        case Opcode::STR_SP:
+            str_sp(instruction);
+            break;
+        case Opcode::LDR_SP:
+            ldr_sp(instruction);
+            break;
+        case Opcode::ADR:
+            adr(instruction);
+            break;
+        case Opcode::ADD_RD_SP:
+            add_rd_sp(instruction);
+            break;
+        case Opcode::ADD_SP_IMM:
+            add_sp_imm(instruction);
+            break;
+        case Opcode::SUB_SP_IMM:
+            sub_sp_imm(instruction);
+            break;
+        case Opcode::SXTH:
+            sxth(instruction);
+            break;
+        case Opcode::SXTB:
+            sxtb(instruction);
+            break;
+        case Opcode::UXTH:
+            uxth(instruction);
+            break;
+        case Opcode::UXTB:
+            uxtb(instruction);
+            break;
+        case Opcode::PUSH:
+            push(instruction);
+            break;
+        case Opcode::POP:
+            pop(instruction);
+            break;
+        case Opcode::REV:
+            rev(instruction);
+            break;
+        case Opcode::NOP:
+            nop(instruction);
+            break;
+        case Opcode::STM:
+            stm(instruction);
+            break;
+        case Opcode::LDM:
+            ldm(instruction);
+            break;
+        case Opcode::B_COND:
+            b_cond(instruction);
+            break;
+        case Opcode::SVC:
+            svc(instruction);
+            break;
+        case Opcode::B:
+            b(instruction);
+            break;
+        case Opcode::BL:
+            bl(instruction);
+            break;
+        default:
+            break;
+    }
+}
