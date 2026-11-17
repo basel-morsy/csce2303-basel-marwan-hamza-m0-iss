@@ -10,6 +10,11 @@ uint32_t read_mem(uint32_t addr, int size);
 void write_mem(uint32_t addr, uint32_t v, int size);
 void fault(const char *kind);
 
+// defined in main.cpp, declared here because this file is included first
+extern uint32_t next_pc;
+extern bool exit_requested;
+extern int exit_status;
+
 void set_CV_add(uint32_t a,uint32_t b,uint32_t result) {
     C=(uint64_t)a+b>0xFFFFFFFF;
     V=(~(a^b)&(a^result))>>31;
@@ -600,8 +605,96 @@ void ldm(Instruction instruction) {
 void b_cond(Instruction instruction) {
 }
 
-// Member C
+// stdin with a small buffer for bytes GETINT puts back
+int pushed_back[4];
+int n_pushed_back = 0;
+
+int input_get() {
+    if (n_pushed_back > 0) return pushed_back[--n_pushed_back];
+    return getchar();
+}
+
+void input_unget(int c) {
+    if (c != EOF) pushed_back[n_pushed_back++] = c;
+}
+
+bool is_space(int c) {
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f';
+}
+
+// SVC services (handout section 5)
 void svc(Instruction instruction) {
+    switch (instruction.imm) {
+        // 0x00 EXIT: stop with status r0 & 0xFF (main.cpp exits after the trace line)
+        case 0x00:
+            exit_requested = true;
+            exit_status = r[0] & 0xFF;
+            break;
+
+        // 0x10 PUTCHAR: print the low byte of r0
+        case 0x10:
+            putchar(r[0] & 0xFF);
+            break;
+
+        // 0x11 PUTS: print the string at r0 (find the NUL first so a bad pointer faults before printing)
+        case 0x11: {
+            uint32_t end = r[0];
+            while (read_mem(end, 1) != 0)
+                end++;
+            for (uint32_t a = r[0]; a < end; a++)
+                putchar(read_mem(a, 1));
+            break;
+        }
+
+        // 0x12 PUTINT: print r0 as a signed decimal
+        case 0x12:
+            printf("%d", (int32_t)r[0]);
+            break;
+
+        // 0x13 PUTHEX: print r0 as 0x and 8 uppercase hex digits
+        case 0x13:
+            printf("0x%08X", r[0]);
+            break;
+
+        // 0x14 GETCHAR: r0 = next input byte, or -1 at end of input
+        case 0x14:
+            r[0] = (uint32_t)input_get();
+            break;
+
+        // 0x15 GETINT: r0 = next integer (skip white space, optional sign, digits)
+        case 0x15: {
+            int c = input_get();
+            while (is_space(c))
+                c = input_get();
+
+            int sign = 0;
+            if (c == '+' || c == '-') {
+                sign = c;
+                c = input_get();
+            }
+
+            // no digits: return 0 and leave the input unread
+            if (c < '0' || c > '9') {
+                input_unget(c);
+                if (sign) input_unget(sign);
+                r[0] = 0;
+                break;
+            }
+
+            uint32_t value = 0;
+            while (c >= '0' && c <= '9') {
+                value = value * 10 + (c - '0');
+                c = input_get();
+            }
+            input_unget(c);
+            r[0] = (sign == '-') ? 0u - value : value;
+            break;
+        }
+
+        // unknown service number
+        default:
+            fault("UNDEFINED");
+    }
 }
 //member B
 void b(Instruction instruction) {
