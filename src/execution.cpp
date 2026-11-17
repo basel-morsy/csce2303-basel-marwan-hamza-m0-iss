@@ -1,11 +1,14 @@
-
-#include "decoder.cpp"
+#include "decoder.hpp"
 
 extern uint32_t r[16];
 
 extern int N, Z, C, V;  // including the flags and registers from main to be able to update them
 
 void set_nz(uint32_t x);
+
+uint32_t read_mem(uint32_t addr, int size);
+void write_mem(uint32_t addr, uint32_t v, int size);
+void fault(const char *kind);
 
 void set_CV_add(uint32_t a,uint32_t b,uint32_t result) {
     C=(uint64_t)a+b>0xFFFFFFFF;
@@ -408,10 +411,14 @@ void blx(Instruction instruction) {
 
 //Member A
 void ldr_lit(Instruction instruction) {
+    uint32_t addr = ((r[15] + 4) & ~3u) + instruction.imm;  // pc + 4 rounded down to a multiple of 4
+    r[instruction.rd] = read_mem(addr, 4);
 }
 
 //Member A
 void str_reg(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + r[instruction.rm];
+    write_mem(addr, r[instruction.rd], 4);
 }
 
 //Member A
@@ -428,6 +435,8 @@ void ldrsb_reg(Instruction instruction) {
 
 // Member A
 void ldr_reg(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + r[instruction.rm];
+    r[instruction.rd] = read_mem(addr, 4);
 }
 
 // Member A
@@ -444,10 +453,14 @@ void ldrsh_reg(Instruction instruction) {
 
 // Member A
 void str_imm(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + instruction.imm;
+    write_mem(addr, r[instruction.rd], 4);
 }
 
 // Member A
 void ldr_imm(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + instruction.imm;
+    r[instruction.rd] = read_mem(addr, 4);
 }
 
 // Member A
@@ -468,10 +481,14 @@ void ldrh_imm(Instruction instruction) {
 
 // Member A
 void str_sp(Instruction instruction) {
+    uint32_t addr = r[13] + instruction.imm;
+    write_mem(addr, r[instruction.rd], 4);
 }
 
 // Member A
 void ldr_sp(Instruction instruction) {
+    uint32_t addr = r[13] + instruction.imm;
+    r[instruction.rd] = read_mem(addr, 4);
 }
 
 //Member B
@@ -514,10 +531,46 @@ void uxtb(Instruction instruction) {
 
 //Member A
 void push(Instruction instruction) {
+    uint8_t count = 0;
+    uint16_t n = instruction.regList;
+    for (uint8_t i = 0; i < 16; i++) {
+        if ((n >> i) & 0x0001) {
+            count++; 
+        } 
+    }
+    uint32_t addr = r[13] - (4 * count);
+    r[13] = r[13] - (4 * count);
+    for (uint8_t i = 0; i < 16; i++) {
+        if ((n >> i) & 0x0001) {
+            write_mem(addr, r[i], 4);
+            addr += 4; 
+        } 
+    }
 }
 
 // Member A
 void pop(Instruction instruction) {
+    uint8_t count = 0;
+    uint32_t value;
+    uint16_t n = instruction.regList;
+    for (uint8_t i = 0; i < 16; i++) {
+        if ((n >> i) & 0x0001) {
+            count++; 
+        } 
+    }
+    uint32_t addr = r[13];
+    for (uint8_t i = 0; i < 8; i++) {
+        if ((n >> i) & 0x0001) {
+            r[i] = read_mem(addr, 4);
+            addr +=4;
+        } 
+    }
+    if ((n >> 15) & 0x0001) {
+        value = read_mem(addr, 4);
+        if ((value & 0x0001) == 0) fault("INVSTATE");
+        next_pc = value & ~1u;      // to clear last bit making it alighned
+    }
+    r[13] = r[13] + 4 * count;
 }
 
 // Member B
