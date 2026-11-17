@@ -427,6 +427,8 @@ void strh_reg(Instruction instruction) {
 
 //Member A
 void strb_reg(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + r[instruction.rm];
+    write_mem(addr, r[instruction.rd] & 0xFF, 1);
 }
 
 //Member A
@@ -445,6 +447,8 @@ void ldrh_reg(Instruction instruction) {
 
 // Member A
 void ldrb_reg(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + r[instruction.rm];
+    r[instruction.rd] = read_mem(addr, 1);
 }
 
 // Member A
@@ -465,10 +469,14 @@ void ldr_imm(Instruction instruction) {
 
 // Member A
 void strb_imm(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + instruction.imm;
+    write_mem(addr, r[instruction.rd] & 0xFF, 1);
 }
 
 // Member A
 void ldrb_imm(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + instruction.imm;
+    r[instruction.rd] = read_mem(addr, 1);
 }
 
 // Member A
