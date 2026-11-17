@@ -6,7 +6,7 @@ In `src/decoder.cpp`, I defined the `Opcode` enum, which consists of one value f
 I also defined the `Instruction` struct that the rest of the team builds on.
 As for the decode function, it takes the instruction's halfword (and the next one for BL) and fills in the struct accordingly.
 Anything outside the encodings gets labeled as UNDEFINED.
-In `src/disasm.cpp`, I wrote the disasm function, which turns a decoded instruction back into text in objdump's style.
+In `src/disasm.cpp`, I wrote the disasm function, which turns a decoded instruction back into text in objdump's style. I also wrote the byte loads and stores, ldrb and strb, in both the register and immediate forms.
 I also wrote my CP1 Thumb program, which is Question 5e of Homework 3.
 
 ### CP2:
