@@ -16,9 +16,9 @@ Moreover, I also wrote the push and pop functions.
 ## Hamza (Member B: arithmetic, logic, shifts, flags and branches)
 
 ### CP1:
-
+For CP1, I wrote my Thumb program from Homework 3 (ToUpper), in csce2303-m0-iss-student-cpp/csce2303-m0-iss-student-v1.1/Programs/CP1/Ass3Q5D.s with its dump.
 ### CP2:
-
+For CP2, I wrote the arithmetic, logic, shift and compare functions in src/execution.cpp, with the flag helpers set_CV_add and set_CV_sub: ADDS, SUBS, ADCS, SBCS, NEGS, CMP, CMN, MULS, the logical operations, LSLS, LSRS, ASRS and RORS, the extends, REV and the sp forms. I also wrote the branches: B, conditional B through condition_passed, BL, BX with the INVSTATE fault.
 
 ## Marwan (Member C: loader, memory, reset, faults, SVC services, trace and command line)
 
