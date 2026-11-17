@@ -289,9 +289,3 @@ Instruction decode(uint16_t hw_hi, uint16_t hw_lo) {
     }
     return instruction;
 }
-
-string disasm(Instruction instruction, uint32_t addr) {
-    string s;
-    
-    return s;
-}
