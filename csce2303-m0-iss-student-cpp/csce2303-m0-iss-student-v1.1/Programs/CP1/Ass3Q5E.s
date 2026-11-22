@@ -1,4 +1,3 @@
-@ main(void) is not used: this image enters at _start.
 @ CSCE 2303 assembly template. Keep the vector table; write your program after _start.
 @ r1 = g, r3 = i, r5 = &A, r2 = g - i, r4 = i * 4
 
