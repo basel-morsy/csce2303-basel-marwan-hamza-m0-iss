@@ -17,15 +17,13 @@ extern int exit_status;
 
 void set_CV_add(uint32_t a,uint32_t b,uint32_t result) {
     C=(uint64_t)a+b>0xFFFFFFFF;
-    V=(~(a^b)&(a^result))>>31;
+    V=(~(a^b)&(a^result))>>31;  //check if the sign bit changed, and if the two operands had the same sign.
 }
 
 void set_CV_sub(uint32_t a,uint32_t b,uint32_t result) {
-    C=(a>=b);
+    C=(a>=b);       //due to two's compliment addition.
     V=((a^b)&(a^result))>>31;
 }
-
-//Functions for each instruction to be called from execute() switch statement
 
 //Member B
 void lsls_imm(Instruction instruction) {
@@ -71,7 +69,7 @@ void asrs_imm(Instruction instruction) {
         amount=32;
     }
 
-    C=(value>>(amount-1))&1;
+    C=(value>>(amount-1))&1;        //set the carry flag to the last bit shifted out
 
     if(amount==32) {
         if(value&0x80000000u) {
@@ -118,7 +116,7 @@ void subs_reg(Instruction instruction) {
 }
 
 //Member B
-void adds_imm3(Instruction instruction) {
+void adds_imm3(Instruction instruction) {   //uses rn and rd
     uint32_t a=r[instruction.rn];
     uint32_t b=(uint32_t)instruction.imm;
 
@@ -156,7 +154,7 @@ void cmp_imm(Instruction instruction) {
 }
 
 //Member B
-void adds_imm8(Instruction instruction) {
+void adds_imm8(Instruction instruction) {           //can only use rd, rn is the same as rd
     uint32_t a=r[instruction.rd];
     uint32_t b=(uint32_t)instruction.imm;
 
@@ -289,7 +287,6 @@ void adcs(Instruction instruction) {
     int64_t signed_result=(int64_t)(int32_t)a+(int64_t)(int32_t)b+carry_in;
     V=(signed_result>INT32_MAX||signed_result<INT32_MIN);
 }
-
 //Member B
 void sbcs(Instruction instruction) {
     uint32_t a=r[instruction.rd];
@@ -308,18 +305,18 @@ void sbcs(Instruction instruction) {
 }
 
 //Member B
-void rors(Instruction instruction) {
+void rors(Instruction instruction) {        //rotate right
     uint32_t value=r[instruction.rd];
-    unsigned amount=r[instruction.rm]&0xFF;
+    unsigned amount=r[instruction.rm]&0xFF; //only the bottom 8 bits are used
 
     if(amount!=0) {
-        amount=amount%32;
+        amount=amount%32;   //restrict the amount to 0-31
 
         if(amount!=0) {
             value=(value>>amount)|(value<<(32-amount));
         }
 
-        C=(value>>31)&1;
+        C=(value>>31)&1;    //set the carry flag to the last bit rotated out of the value
     }
 
     r[instruction.rd]=value;
@@ -327,13 +324,13 @@ void rors(Instruction instruction) {
 }
 
 //Member B
-void tst(Instruction instruction) {
+void tst(Instruction instruction) {         
     uint32_t result=r[instruction.rd]&r[instruction.rm];
     set_nz(result);
 }
 
 //Member B
-void negs(Instruction instruction) {
+void negs(Instruction instruction) {        //negates the value in rm and stores it in rd
     uint32_t a=r[instruction.rm];
     uint32_t result=0-a;
 
@@ -377,7 +374,7 @@ void muls(Instruction instruction) {
 }
 
 //Member B
-void bics(Instruction instruction) {
+void bics(Instruction instruction) {        //clears bits in rd that are set in rm
     r[instruction.rd]=r[instruction.rd]&~r[instruction.rm];
     set_nz(r[instruction.rd]);
 }
@@ -389,7 +386,7 @@ void mvns(Instruction instruction) {
 }
 
 //Member B
-uint32_t read_reg(uint8_t n) {
+uint32_t read_reg(uint8_t n) { 
     if(n==15) {
         return r[15]+4;
     }
@@ -399,10 +396,10 @@ uint32_t read_reg(uint8_t n) {
 //Member B
 void write_reg_hi(uint8_t n,uint32_t value) {
     if(n==15) {
-        next_pc=value&~1u;
+        next_pc=value&~1u;  //for data allignment to be a multiple of 2
     }
     else if(n==13) {
-        r[13]=value&~3u;
+        r[13]=value&~3u;    //to allign the stack pointer to a multiple of 4
     }
     else {
         r[n]=value;
@@ -416,17 +413,16 @@ void add_hi(Instruction instruction) {
 }
 
 //Member B
-void cmp_hi(Instruction instruction) {
-    uint32_t a=r[instruction.rd];
-    uint32_t b=r[instruction.rm];
+void cmp_hi(Instruction instruction) {  //compare high registers
+    uint32_t a=read_reg(instruction.rd);
+    uint32_t b=read_reg(instruction.rm);
     uint32_t result=a-b;
 
     set_nz(result);
     set_CV_sub(a,b,result);
 }
-
 //Member B
-void mov_hi(Instruction instruction) {
+void mov_hi(Instruction instruction) {  //encoding supports high registers,r8–r15
     write_reg_hi(instruction.rd,read_reg(instruction.rm));
 }
 
@@ -434,7 +430,7 @@ void mov_hi(Instruction instruction) {
 void bx(Instruction instruction) {
     uint32_t target=read_reg(instruction.rm);
 
-    if((target&1)==0) {
+    if((target&1)==0) {     //check state, arm or thumb 
         fault("INVSTATE");
     }
 
@@ -448,7 +444,7 @@ void blx(Instruction instruction) {
         fault("INVSTATE");
         return;
     }
-    r[14] = (r[15] + 4) | 1;
+    r[14] = (r[15] + 2) | 1;
     next_pc = target & ~1u;
 }
 
@@ -543,7 +539,9 @@ void ldr_sp(Instruction instruction) {
 }
 
 //Member B
-void adr(Instruction instruction) {
+void adr(Instruction instruction) {         //Calculate the address of a label and store it in a register.
+    uint32_t addr=((r[15]+4)&~3u)+instruction.imm;
+    r[instruction.rd]=addr;
 }
 
 //Member B
@@ -561,7 +559,7 @@ void sub_sp_imm(Instruction instruction) {
     r[13]-=(uint32_t)instruction.imm;
 }
 //Member B
-void sxth(Instruction instruction) {
+void sxth(Instruction instruction) {    //sign bit extention
     r[instruction.rd]=(uint32_t)(int32_t)(int16_t)(r[instruction.rm]&0xFFFF);
 }
 
@@ -571,7 +569,7 @@ void sxtb(Instruction instruction) {
 }
 
 //Member B
-void uxth(Instruction instruction) {
+void uxth(Instruction instruction) {  //zero extention
     r[instruction.rd]=r[instruction.rm]&0xFFFF;
 }
 
@@ -625,7 +623,7 @@ void pop(Instruction instruction) {
 }
 
 // Member B
-void rev(Instruction instruction) {
+void rev(Instruction instruction) {     //reverse byte order.
     uint32_t value=r[instruction.rm];
 
     r[instruction.rd]=
@@ -650,20 +648,20 @@ void ldm(Instruction instruction) {
 //Member B
 bool condition_passed(uint8_t cond) {
     switch(cond) {
-        case 0x0: return Z;
-        case 0x1: return !Z;
-        case 0x2: return C;
-        case 0x3: return !C;
-        case 0x4: return N;
-        case 0x5: return !N;
-        case 0x6: return V;
-        case 0x7: return !V;
-        case 0x8: return C&&!Z;
-        case 0x9: return !C||Z;
-        case 0xA: return N==V;
-        case 0xB: return N!=V;
-        case 0xC: return !Z&&N==V;
-        case 0xD: return Z||N!=V;
+        case 0x0: return Z;          // BEQ - Branch if Equal
+        case 0x1: return !Z;         // BNE - Branch if Not Equal
+        case 0x2: return C;          // BCS/BHS - Branch if Carry Set / Higher or Same
+        case 0x3: return !C;         // BCC/BLO - Branch if Carry Clear / Lower
+        case 0x4: return N;          // BMI - Branch if Minus (Negative)
+        case 0x5: return !N;         // BPL - Branch if Plus (Non-negative)
+        case 0x6: return V;          // BVS - Branch if Overflow Set
+        case 0x7: return !V;         // BVC - Branch if Overflow Clear
+        case 0x8: return C&&!Z;      // BHI - Branch if Higher (Unsigned)
+        case 0x9: return !C||Z;      // BLS - Branch if Lower or Same (Unsigned)
+        case 0xA: return N==V;       // BGE - Branch if Greater or Equal (Signed)
+        case 0xB: return N!=V;      // BLT - Branch if Less Than (Signed)
+        case 0xC: return !Z&&N==V;   // BGT - Branch if Greater Than (Signed)
+        case 0xD: return Z||N!=V;    // BLE - Branch if Less or Equal (Signed)
         default: return false;
     }
 }

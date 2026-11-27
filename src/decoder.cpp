@@ -3,7 +3,9 @@
 using namespace std;
 
 Instruction decode(uint16_t hw_hi, uint16_t hw_lo) {
-    Instruction instruction{.size = 2, .full = hw_hi};
+    Instruction instruction{};
+    instruction.size = 2;
+    instruction.full = hw_hi;
     
     //opcode 67
     if((hw_hi >> 11) >= 0x1D) {
