@@ -29,3 +29,7 @@ For CP1, I wrote my Thumb program, which is Question 5b of Homework 3 (GCD), in 
 For CP2, I wrote the simulator's driver in `src/main.cpp`: the fetch loop (`step()`), which fetches, decodes and executes one instruction and moves pc on, together with the shared `next_pc` that branches use.
 I also wrote the trace (`--trace`), which records changed registers, memory writes and flags for every instruction, and the command line, with `--disasm`, `--trace`, `--max-instr`, `--seed`, `--cpu` and the exit codes.
 In `src/execution.cpp`, I wrote the `svc` function with the CP2 console services: EXIT, PUTCHAR, PUTS, PUTINT, PUTHEX, GETCHAR and GETINT.
+
+### CP3:
+For CP3, I added the remaining Core services to `svc` in `src/execution.cpp`: READ, WRITE, INSTRET and DUMP_REGS.
+READ and WRITE return -9 for a bad descriptor, and fault with BUS when the buffer is outside mapped memory or a READ would write into ROM. READ's memory writes are left out of the trace.

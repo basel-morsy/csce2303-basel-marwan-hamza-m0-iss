@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
-// windows only, so stdin/stdout stay raw bytes
+// windows only, so stdin, stdout and stderr stay raw bytes
 #ifdef _WIN32
 #include <io.h>
 #include <fcntl.h>
@@ -87,6 +87,7 @@ void load_dump(const char *path)
     if (!f) { perror(path); exit(253); }
     char line[256];
     bool in_text = false;
+    int loaded = 0;                                      /* bytes placed in memory */
     while (fgets(line, sizeof line, f)) {
         // track whether we are inside .text
         if (strncmp(line, "Hex dump of section", 19) == 0) {
@@ -105,6 +106,7 @@ void load_dump(const char *path)
             uint8_t *p = mem_ptr(addr++);
             if (!p) { fprintf(stderr, "load error\n"); exit(253); }
             *p = (uint8_t)byte;
+            loaded++;
             if (in_text) {
                 if (addr - 1 < text_start) text_start = addr - 1;
                 if (addr > text_end)       text_end   = addr;
@@ -113,11 +115,13 @@ void load_dump(const char *path)
         }
     }
     fclose(f);
+    // a file with no data lines is not a program (exit 253, like refiss)
+    if (loaded == 0) { fprintf(stderr, "load error: no data lines in %s\n", path); exit(253); }
 }
 
 void reset(void)
 {
-    r[13] = read_mem(0, 4);                  /* initial sp   */
+    r[13] = read_mem(0, 4) & ~3u;            /* initial sp, bits 1 and 0 cleared (section 3) */
     uint32_t pc = read_mem(4, 4);            /* reset vector */
     r[15] = pc;                            /* diagnostic uses the reset vector */
     if (!(pc & 1)) fault("INVSTATE");
@@ -245,6 +249,7 @@ int main(int argc, char **argv)
 #ifdef _WIN32
     _setmode(_fileno(stdin),  _O_BINARY);
     _setmode(_fileno(stdout), _O_BINARY);
+    _setmode(_fileno(stderr), _O_BINARY);   /* WRITE to stderr is checked byte for byte */
 #endif
 
     load_dump(program);

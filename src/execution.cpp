@@ -14,6 +14,8 @@ void fault(const char *kind);
 extern uint32_t next_pc;
 extern bool exit_requested;
 extern int exit_status;
+extern uint64_t instret;    // instructions retired before this one
+extern int n_writes;        // memory writes recorded for this trace line
 
 void set_CV_add(uint32_t a,uint32_t b,uint32_t result) {
     C=(uint64_t)a+b>0xFFFFFFFF;
@@ -797,6 +799,59 @@ void svc(Instruction instruction) {
             }
             input_unget(c);
             r[0] = (sign == '-') ? 0u - value : value;
+            break;
+        }
+
+        // 0x22 READ: r0 = descriptor (only 0), r1 = buffer, r2 = count
+        // r0 = bytes read, 0 at end of file, or -9 for a bad descriptor
+        case 0x22: {
+            if (r[0] != 0) {
+                r[0] = (uint32_t)-9;            // checked before the buffer
+                break;
+            }
+            uint32_t got = 0;
+            int c;
+            // only bytes actually read are written, each one must land in RAM (BUS fault otherwise)
+            while (got < r[2] && (c = input_get()) != EOF) {
+                write_mem(r[1] + got, (uint8_t)c, 1);
+                got++;
+            }
+            n_writes = 0;                       // memory written by a service is not in the trace
+            r[0] = got;
+            break;
+        }
+
+        // 0x23 WRITE: r0 = descriptor (1 = stdout, 2 = stderr), r1 = buffer, r2 = count
+        // r0 = bytes written, or -9 for a bad descriptor
+        case 0x23: {
+            if (r[0] != 1 && r[0] != 2) {
+                r[0] = (uint32_t)-9;            // checked before the buffer
+                break;
+            }
+            // check every byte first, so a bad buffer faults before anything is printed
+            for (uint32_t i = 0; i < r[2]; i++)
+                read_mem(r[1] + i, 1);
+            FILE *out = (r[0] == 1) ? stdout : stderr;
+            for (uint32_t i = 0; i < r[2]; i++)
+                fputc(read_mem(r[1] + i, 1), out);
+            r[0] = r[2];
+            break;
+        }
+
+        // 0x30 INSTRET: r0 (low) and r1 (high) = instructions retired, counting this SVC
+        // (main.cpp adds this SVC to instret only after it runs, hence the + 1)
+        case 0x30:
+            r[0] = (uint32_t)(instret + 1);
+            r[1] = (uint32_t)((instret + 1) >> 32);
+            break;
+
+        // 0x40 DUMP_REGS: r0 to r12, sp, lr, pc and the flags to stderr; pc is this SVC's address
+        case 0x40: {
+            static const char *names[16] = { "r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7",
+                                             "r8", "r9", "r10", "r11", "r12", "sp", "lr", "pc" };
+            for (int i = 0; i < 16; i++)
+                fprintf(stderr, "%s=%08x ", names[i], r[i]);
+            fprintf(stderr, "NZCV=%d%d%d%d\n", N, Z, C, V);
             break;
         }
 
