@@ -462,6 +462,8 @@ void str_reg(Instruction instruction) {
 
 //Member A
 void strh_reg(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + r[instruction.rm];
+    write_mem(addr, r[instruction.rd] & 0xFFFF, 2);
 }
 
 //Member A
@@ -472,6 +474,9 @@ void strb_reg(Instruction instruction) {
 
 //Member A
 void ldrsb_reg(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + r[instruction.rm];
+    uint32_t byte = read_mem(addr, 1);
+    r[instruction.rd]=(uint32_t)(int32_t)(int8_t)byte;
 }
 
 // Member A
@@ -482,6 +487,8 @@ void ldr_reg(Instruction instruction) {
 
 // Member A
 void ldrh_reg(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + r[instruction.rm];
+    r[instruction.rd] = read_mem(addr, 2);
 }
 
 // Member A
@@ -492,6 +499,9 @@ void ldrb_reg(Instruction instruction) {
 
 // Member A
 void ldrsh_reg(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + r[instruction.rm];
+    uint32_t halfword = read_mem(addr, 2);
+    r[instruction.rd]=(uint32_t)(int32_t)(int16_t)halfword;
 }
 
 // Member A
@@ -520,10 +530,14 @@ void ldrb_imm(Instruction instruction) {
 
 // Member A
 void strh_imm(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + instruction.imm;
+    write_mem(addr, r[instruction.rd] & 0xFFFF, 2);
 }
 
 // Member A
 void ldrh_imm(Instruction instruction) {
+    uint32_t addr = r[instruction.rn] + instruction.imm;
+    r[instruction.rd] = read_mem(addr, 2);
 }
 
 // Member A
@@ -635,14 +649,41 @@ void rev(Instruction instruction) {     //reverse byte order.
 
 // Member A
 void nop(Instruction instruction) {
+
 }
 
 // Member A
 void stm(Instruction instruction) {
+    uint8_t count = 0;
+    uint16_t n = instruction.regList;
+    for (uint8_t i = 0; i < 16; i++) {
+        if ((n >> i) & 0x0001) {
+            count++; 
+        } 
+    }
+    uint32_t addr = r[instruction.rn];
+    for (uint8_t i = 0; i < 16; i++) {
+        if ((n >> i) & 0x0001) {
+            write_mem(addr, r[i], 4);
+            addr += 4; 
+        } 
+    }
+    r[instruction.rn] = r[instruction.rn] + (4 * count);
 }
 
 // Member A
 void ldm(Instruction instruction) {
+    uint16_t n = instruction.regList;
+
+    uint32_t addr = r[instruction.rn];
+    for (uint8_t i = 0; i < 8; i++) {
+        if ((n >> i) & 0x0001) {
+            r[i] = read_mem(addr, 4);
+            addr +=4;
+        } 
+    }
+    if (((n >> instruction.rn) & 1) == 0)
+        r[instruction.rn] = addr;
 }
 
 //Member B
