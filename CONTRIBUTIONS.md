@@ -7,11 +7,17 @@ I also defined the `Instruction` struct that the rest of the team builds on.
 As for the decode function, it takes the instruction's halfword (and the next one for BL) and fills in the struct accordingly.
 Anything outside the encodings gets labeled as UNDEFINED.
 In `src/disasm.cpp`, I wrote the disasm function, which turns a decoded instruction back into text in objdump's style. I also wrote the byte loads and stores, ldrb and strb, in both the register and immediate forms.
-I also wrote my CP1 Thumb program, which is Question 5e of Homework 3.
+I also wrote my CP1 Thumb program, which is Problem 1 of Homework 3, together with its dump and the original RARS version.
 
 ### CP2:
 For CP2, I wrote the word loads and stores in `src/execution.cpp`: ldr_lit, ldr_imm, str_imm, ldr_reg, str_reg, ldr_sp and str_sp. 
 Moreover, I also wrote the push and pop functions.
+
+### CP3:
+For CP3, I finished the remaining loads and stores in `src/execution.cpp`.
+I wrote the halfword versions, ldrh and strh, in both the immediate and register forms which follow the same pattern as the byte and word versions, except that they read or write 2 bytes.
+I wrote the signed loads, ldrsb and ldrsh, which load a byte or a halfword and then sign extend it to 32 bits.
+I also wrote ldm and stm: stm stores the listed registers upwards from the base register and always writes the base back, while ldm loads them and only writes the base back when the base register is not in the list.
 
 ## Hamza (Member B: arithmetic, logic, shifts, flags and branches)
 
