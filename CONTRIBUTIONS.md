@@ -26,6 +26,11 @@ For CP1, I wrote my Thumb program from Homework 3 (ToUpper), in csce2303-m0-iss-
 ### CP2:
 For CP2, I wrote the arithmetic, logic, shift and compare functions in src/execution.cpp, with the flag helpers set_CV_add and set_CV_sub: ADDS, SUBS, ADCS, SBCS, NEGS, CMP, CMN, MULS, the logical operations, LSLS, LSRS, ASRS and RORS, the extends, REV and the sp forms. I also wrote the branches: B, conditional B through condition_passed, BL, BX with the INVSTATE fault.
 
+### CP3
+For CP3, I implemented the remaining functions required in the execution.cpp file, including ADR for pc relative adress caluclations and BLX for register based branch calls with INVSTATE fault handling. 
+
+I also ensured that ADCS and SBCS correctly handle the incoming carry and correctly update the flags, ensuring that some edge cases would still be executed correctly. I reviewed my previously implemented functions to ensure their correct behaviour.
+
 ## Marwan (Member C: loader, memory, reset, faults, SVC services, trace and command line)
 
 ### CP1:
