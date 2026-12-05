@@ -16,6 +16,7 @@ extern bool exit_requested;
 extern int exit_status;
 extern uint64_t instret;    // instructions retired before this one
 extern int n_writes;        // memory writes recorded for this trace line
+extern uint64_t totalCycles; 
 
 void set_CV_add(uint32_t a,uint32_t b,uint32_t result) {
     C=(uint64_t)a+b>0xFFFFFFFF;
@@ -843,6 +844,12 @@ void svc(Instruction instruction) {
         case 0x30:
             r[0] = (uint32_t)(instret + 1);
             r[1] = (uint32_t)((instret + 1) >> 32);
+            break;
+        
+        // 0x31
+        case 0x31:
+            r[0] = (uint32_t)(totalCycles + 1);
+            r[1] = (uint32_t)((totalCycles + 1) >> 32);
             break;
 
         // 0x40 DUMP_REGS: r0 to r12, sp, lr, pc and the flags to stderr; pc is this SVC's address
