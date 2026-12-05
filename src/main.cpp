@@ -24,6 +24,9 @@ uint8_t  rom[ROM_SIZE], ram[RAM_SIZE];
 uint32_t r[16];                    /* r[13] = sp, r[14] = lr, r[15] = pc */
 int      N, Z, C, V;               /* the APSR flags */
 uint64_t instret;
+uint64_t totalCycles = 0;
+uint32_t memAccesses = 0;
+bool cpu_m0plus  = false;
 
 // shared with execution.cpp
 uint32_t next_pc;
@@ -62,6 +65,7 @@ uint32_t read_mem(uint32_t addr, int size)       /* size = 1, 2 or 4 */
     uint32_t v = 0;
     for (int i = size - 1; i >= 0; i--)                  /* little-endian */
         v = (v << 8) | p[i];
+    memAccesses += 1;
     return v;
 }
 
@@ -76,6 +80,7 @@ void write_mem(uint32_t addr, uint32_t v, int size)
         uint32_t mask = (size == 4) ? 0xFFFFFFFFu : (1u << (8 * size)) - 1;
         writes[n_writes++] = { addr, v & mask, size };
     }
+    memAccesses += 1;
 }
 
 /* Load a `readelf -x` dump. A data line looks like
@@ -161,7 +166,8 @@ void trace_line(uint32_t pc, Instruction ins, const uint32_t before[15])
 void step(void)
 {
     uint32_t pc = r[15];
-
+    uint32_t cost;
+    bool taken = false;
     // fetch (a second halfword only for BL)
     uint16_t first  = (uint16_t)read_mem(pc, 2);
     uint16_t second = 0;
@@ -177,12 +183,26 @@ void step(void)
     uint32_t before[15];
     memcpy(before, r, sizeof before);
     n_writes = 0;
+    memAccesses = 0;
     next_pc = pc + ins.size;
     execute(ins);
 
     // retire
     r[15] = next_pc;
     instret++;
+    if (ins.op == Opcode::SVC) {
+        cost = 1;
+    } 
+    else {
+        cost = 1 + memAccesses;
+        if (ins.op == Opcode::B || ins.op == Opcode::BL || ins.op == Opcode::BX || ins.op == Opcode::BLX) taken = true;
+        if (ins.op == Opcode::B_COND && condition_passed(ins.cond)) taken = true;
+        if (ins.op == Opcode::POP && (ins.regList >> 15) == 1) taken = true;
+        if ((ins.op == Opcode::ADD_HI || ins.op == Opcode::MOV_HI) && ins.rd == 15) taken = true;
+        if (taken) cost += (cpu_m0plus ? 1 : 2);
+        if (ins.op == Opcode::BL) cost += 1;
+    }
+    totalCycles += cost;
 
     // trace line first, so EXIT gets one
     if (trace_file && tracing)
@@ -225,7 +245,7 @@ int main(int argc, char **argv)
     const char *program     = NULL;
     uint64_t    max_instr   = MAX_INSTR;
     uint32_t    seed        = 2463534242u;
-    bool        cpu_m0plus  = false;
+                cpu_m0plus  = false;
 
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
