@@ -22,6 +22,8 @@ I also wrote ldm and stm: stm stores the listed registers upwards from the base 
 ### Final:
 For the final checkpoint, I wrote the cycle counting extension: the cycle model in `step()` in `src/main.cpp`, and the CYCLES service in `src/execution.cpp`.
 I also wrote four test programs in `tests/`: `basel_signed_loads`, `basel_stm_base_in_list`, `basel_ldr_literal_align` and `basel_unaligned_ldrh_reg`.
+I also worked on the comparison study with the team, and I am responsible for explaining its method, the results table and the 64-bit sum difference.
+My individual reflection is in `reflection_basel.pdf`.
 
 ## Hamza (Member B: arithmetic, logic, shifts, flags and branches)
 
@@ -53,3 +55,12 @@ READ and WRITE return -9 for a bad descriptor, and fault with BUS when the buffe
 For the final checkpoint, I wrote three of the debugging aid services in `svc` in `src/execution.cpp`: DUMP_MEM, TRACE_ON and TRACE_OFF.
 DUMP_MEM checks every requested byte first and then prints them to stderr in rows of 16, each row starting with its address, while TRACE_ON and TRACE_OFF switch the `tracing` flag that `step()` checks before printing each trace line.
 I also wrote four test programs in `tests/`: `marwan_reset_sp_align`, `marwan_fault_bus_write_partial`, `marwan_services_read_write` and `marwan_undefined_svc`.
+
+
+
+
+
+
+
+## Comparison study (team)
+The comparison study in `comparison/` was done together by all three of us: Basel the method, the results table and the 64-bit sum difference; Hamza the bubble sort difference; and Marwan the Fibonacci difference.
