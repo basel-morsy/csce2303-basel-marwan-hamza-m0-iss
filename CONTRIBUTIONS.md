@@ -19,6 +19,10 @@ I wrote the halfword versions, ldrh and strh, in both the immediate and register
 I wrote the signed loads, ldrsb and ldrsh, which load a byte or a halfword and then sign extend it to 32 bits.
 I also wrote ldm and stm: stm stores the listed registers upwards from the base register and always writes the base back, while ldm loads them and only writes the base back when the base register is not in the list.
 
+### Final:
+For the final checkpoint, I wrote the cycle counting extension: the cycle model in `step()` in `src/main.cpp`, and the CYCLES service in `src/execution.cpp`.
+I also wrote four test programs in `tests/`: `basel_signed_loads`, `basel_stm_base_in_list`, `basel_ldr_literal_align` and `basel_unaligned_ldrh_reg`.
+
 ## Hamza (Member B: arithmetic, logic, shifts, flags and branches)
 
 ### CP1:
