@@ -17,6 +17,7 @@ extern int exit_status;
 extern uint64_t instret;    // instructions retired before this one
 extern int n_writes;        // memory writes recorded for this trace line
 extern uint64_t totalCycles; 
+extern bool tracing;        // false while TRACE_OFF is in effect
 
 void set_CV_add(uint32_t a,uint32_t b,uint32_t result) {
     C=(uint64_t)a+b>0xFFFFFFFF;
@@ -861,6 +862,29 @@ void svc(Instruction instruction) {
             fprintf(stderr, "NZCV=%d%d%d%d\n", N, Z, C, V);
             break;
         }
+
+        case 0x41: {
+            for (uint32_t i = 0; i < r[1]; i++)
+                read_mem(r[0] + i,1);
+            for (uint32_t i = 0; i < r[1]; i++) {
+                if (i % 16 == 0) 
+                    fprintf(stderr, "%08x:", r[0] + i);
+                fprintf(stderr, " %02x", read_mem(r[0] + i, 1));
+                if (i % 16 == 15 || i == r[1] - 1)
+                    fprintf (stderr, "\n");
+            }
+            break;
+        }
+
+        // 0x42 TRACE_ON: resume the trace
+        case 0x42:
+            tracing = true;
+            break;
+
+        // 0x43 TRACE_OFF: pause the trace
+        case 0x43:
+            tracing = false;
+            break;
 
         // unknown service number
         default:
