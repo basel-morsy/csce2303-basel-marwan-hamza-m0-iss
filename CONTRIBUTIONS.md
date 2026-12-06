@@ -28,14 +28,20 @@ My individual reflection is in `reflection_basel.pdf`.
 ## Hamza (Member B: arithmetic, logic, shifts, flags and branches)
 
 ### CP1:
-For CP1, I wrote my Thumb program from Homework 3 (ToUpper), in csce2303-m0-iss-student-cpp/csce2303-m0-iss-student-v1.1/Programs/CP1/Ass3Q5D.s with its dump.
+For CP1, I wrote my Thumb program from Homework 3 (ToUpper), in `csce2303-m0-iss-student-cpp/csce2303-m0-iss-student-v1.1/Programs/CP1/Ass3Q5D.s` with its dump, together with its RARS counterpart.
+
 ### CP2:
-For CP2, I wrote the arithmetic, logic, shift and compare functions in src/execution.cpp, with the flag helpers set_CV_add and set_CV_sub: ADDS, SUBS, ADCS, SBCS, NEGS, CMP, CMN, MULS, the logical operations, LSLS, LSRS, ASRS and RORS, the extends, REV and the sp forms. I also wrote the branches: B, conditional B through condition_passed, BL, BX with the INVSTATE fault.
+For CP2, I wrote the arithmetic, logic, shift and compare functions in `src/execution.cpp`, with the flag helpers `set_CV_add` and `set_CV_sub`: ADDS, SUBS, ADCS, SBCS, NEGS, CMP, CMN, MULS, the logical operations, LSLS, LSRS, ASRS and RORS, the extends, REV and the sp forms. I also wrote the branches: B, conditional B through `condition_passed`, BL, and BX with the INVSTATE fault.
 
-### CP3
-For CP3, I implemented the remaining functions required in the execution.cpp file, including ADR for pc relative adress caluclations and BLX for register based branch calls with INVSTATE fault handling. 
+### CP3:
+For CP3, I implemented the remaining functions in `src/execution.cpp`, including ADR for pc-relative address calculations and BLX for register-based branch calls with INVSTATE fault handling.
+I also made sure that ADCS and SBCS handle the incoming carry and update the flags correctly, so that edge cases still execute correctly, and I reviewed my previously implemented functions to confirm their behaviour.
 
-I also ensured that ADCS and SBCS correctly handle the incoming carry and correctly update the flags, ensuring that some edge cases would still be executed correctly. I reviewed my previously implemented functions to ensure their correct behaviour.
+### Final:
+For the final checkpoint, I wrote the RAND service (0x32) in `svc` in `src/execution.cpp`, which returns the next xorshift32 value in r0, seeded from `--seed` in `src/main.cpp`.
+I also wrote the extensions demo program in `csce2303-m0-iss-student-cpp/csce2303-m0-iss-student-v1.1/Programs/extensions demo/demo.s` with its dump, and four test programs in `tests/`: `hamza_adds_carry_overflow`, `hamza_blx_function_pointer`, `hamza_invstate_bx` and `hamza_shift_by_register`.
+I also worked on the comparison study with the team, and I am responsible for explaining its bubble sort difference (see the team note). My individual reflection is in `reflection_hamza.md`.
+
 
 ## Marwan (Member C: loader, memory, reset, faults, SVC services, trace and command line)
 
@@ -54,7 +60,7 @@ READ and WRITE return -9 for a bad descriptor, and fault with BUS when the buffe
 ### Final:
 For the final checkpoint, I wrote three of the debugging aid services in `svc` in `src/execution.cpp`: DUMP_MEM, TRACE_ON and TRACE_OFF.
 DUMP_MEM checks every requested byte first and then prints them to stderr in rows of 16, each row starting with its address, while TRACE_ON and TRACE_OFF switch the `tracing` flag that `step()` checks before printing each trace line.
-I also wrote four test programs in `tests/`: `marwan_reset_sp_align`, `marwan_fault_bus_write_partial`, `marwan_services_read_write` and `marwan_undefined_svc`.
+I also wrote four test programs in `tests/`: `marwan_reset_sp_align`, `marwan_fault_bus_write_partial`, `marwan_services_read_write` and `marwan_undefined_svc`. I also worked on the comparison study with the team, and I am responsible for explaining its fibonacci difference (see the team note).
 My individual reflection is in `reflection_marwan.md`.
 
 
