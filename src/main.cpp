@@ -21,6 +21,7 @@ uint8_t  rom[ROM_SIZE], ram[RAM_SIZE];
 uint32_t r[16];                    /*r[13] = sp, r[14] = lr, r[15] = pc */
 int      N, Z, C, V;               /* the APSR flags */
 uint64_t instret;                  // retired instructions count
+uint32_t rand_state;
 
 uint64_t totalCycles = 0;
 uint32_t memAccesses = 0;
@@ -261,8 +262,9 @@ int main(int argc, char **argv)
         else if (a[0] == '-' || program)                  usage();
         else                                              program = a;
     }
-    if (!program) usage();
-    (void)seed; (void)cpu_m0plus;           // used later by RAND and CYCLES
+   if (!program) usage();
+    rand_state = seed;       // Initialize RAND using the supplied seed
+    (void)cpu_m0plus;        // Used later by CYCLES
 
 #ifdef _WIN32
     _setmode(_fileno(stdin),  _O_BINARY);

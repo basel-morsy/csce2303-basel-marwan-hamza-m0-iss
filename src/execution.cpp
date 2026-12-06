@@ -18,6 +18,8 @@ extern uint64_t instret;    // instructions retired before this one
 extern int n_writes;        // memory writes recorded for this trace line
 extern uint64_t totalCycles; 
 extern bool tracing;        // false while TRACE_OFF is in effect
+extern uint32_t rand_state;
+
 
 void set_CV_add(uint32_t a,uint32_t b,uint32_t result) {
     C=(uint64_t)a+b>0xFFFFFFFF;
@@ -851,6 +853,13 @@ void svc(Instruction instruction) {
         case 0x31:
             r[0] = (uint32_t)(totalCycles + 1);
             r[1] = (uint32_t)((totalCycles + 1) >> 32);
+            break;
+            // 0x32 RAND: next xorshift32 value in r0
+        case 0x32:
+            rand_state ^= rand_state << 13;
+            rand_state ^= rand_state >> 17;
+            rand_state ^= rand_state << 5;
+            r[0] = rand_state;
             break;
 
         // 0x40 DUMP_REGS: r0 to r12, sp, lr, pc and the flags to stderr; pc is this SVC's address
