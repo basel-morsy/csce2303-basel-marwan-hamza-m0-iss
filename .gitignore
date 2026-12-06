@@ -36,6 +36,7 @@
 # Executables
 *.exe
 *.out
+!expected.out
 *.app
 
 # Build directories

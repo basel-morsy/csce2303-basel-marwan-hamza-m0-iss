@@ -1,11 +1,8 @@
-/* iss.c -- CSCE 2303 Cortex-M0 simulator skeleton.
-   Build: gcc -O2 -Wall -o iss iss.c      Run: ./iss prog.dump */
-#include <stdio.h>
+#include <stdio.h> 
 #include <stdlib.h>
-#include <stdint.h>
 #include <string.h>
-// windows only, so stdin, stdout and stderr stay raw bytes
-#ifdef _WIN32
+
+#ifdef _WIN32 // windows only, so stdin, stdout and stderr stay raw bytes
 #include <io.h>
 #include <fcntl.h>
 #endif
@@ -21,29 +18,30 @@
 #define MAX_INSTR 100000000ull
 
 uint8_t  rom[ROM_SIZE], ram[RAM_SIZE];
-uint32_t r[16];                    /* r[13] = sp, r[14] = lr, r[15] = pc */
+uint32_t r[16];                    /*r[13] = sp, r[14] = lr, r[15] = pc */
 int      N, Z, C, V;               /* the APSR flags */
-uint64_t instret;
+uint64_t instret;                  // retired instructions count
+
 uint64_t totalCycles = 0;
 uint32_t memAccesses = 0;
 bool cpu_m0plus  = false;
 
-// shared with execution.cpp
+
 uint32_t next_pc;
-bool exit_requested;
+bool exit_requested; // set by EXIT
 int exit_status;
 
 // trace state (trace_file is NULL without --trace)
 FILE *trace_file;
 bool tracing = true;
-struct MemWrite { uint32_t addr, value; int size; };
+struct MemWrite { uint32_t addr, value; int size; }; // record of one memory write
 MemWrite writes[16];
 int n_writes;
 
 // .text range, for --disasm
 uint32_t text_start = 0xFFFFFFFFu, text_end = 0;
 
-void fault(const char *kind)
+void fault(const char *kind) // BUS, UNALIGNED, UNDEFINED, INVSTATE
 {
     fprintf(stderr, "FAULT %s at pc=0x%08x\n", kind, r[15]);
     exit(255);
@@ -59,7 +57,7 @@ uint8_t *mem_ptr(uint32_t addr)
 
 uint32_t read_mem(uint32_t addr, int size)       /* size = 1, 2 or 4 */
 {
-    if (addr % size) fault("UNALIGNED");
+    if (addr % size) fault("UNALIGNED"); // checks if addr is multiple of size
     uint8_t *p = mem_ptr(addr);
     if (!p) fault("BUS");
     uint32_t v = 0;
@@ -71,7 +69,7 @@ uint32_t read_mem(uint32_t addr, int size)       /* size = 1, 2 or 4 */
 
 void write_mem(uint32_t addr, uint32_t v, int size)
 {
-    if (addr % size) fault("UNALIGNED");
+    if (addr % size) fault("UNALIGNED");  // checks if addr is multiple of size
     if (addr - RAM_BASE >= RAM_SIZE) fault("BUS");       /* only RAM is writable */
     for (int i = 0; i < size; i++)
         ram[addr - RAM_BASE + i] = (uint8_t)(v >> (8 * i));
@@ -100,7 +98,7 @@ void load_dump(const char *path)
             continue;
         }
         char *s = line;
-        while (*s == ' ') s++;
+        while (*s == ' ') s++; // skip leading spaces
         if (strncmp(s, "0x", 2) != 0) continue;          /* headers, blank lines */
         uint32_t addr = (uint32_t)strtoul(s, &s, 16);
         s++;                                             /* the space after the address */

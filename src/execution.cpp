@@ -808,11 +808,11 @@ void svc(Instruction instruction) {
         // r0 = bytes read, 0 at end of file, or -9 for a bad descriptor
         case 0x22: {
             if (r[0] != 0) {
-                r[0] = (uint32_t)-9;            // checked before the buffer
+                r[0] = (uint32_t)-9;            // checked if stdin before the buffer
                 break;
             }
-            uint32_t got = 0;
-            int c;
+            uint32_t got = 0;                  // chars read so far
+            int c;                              // most recent char read
             // only bytes actually read are written, each one must land in RAM (BUS fault otherwise)
             while (got < r[2] && (c = input_get()) != EOF) {
                 write_mem(r[1] + got, (uint8_t)c, 1);

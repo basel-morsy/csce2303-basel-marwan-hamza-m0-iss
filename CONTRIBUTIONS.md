@@ -48,3 +48,8 @@ In `src/execution.cpp`, I wrote the `svc` function with the CP2 console services
 ### CP3:
 For CP3, I added the remaining Core services to `svc` in `src/execution.cpp`: READ, WRITE, INSTRET and DUMP_REGS.
 READ and WRITE return -9 for a bad descriptor, and fault with BUS when the buffer is outside mapped memory or a READ would write into ROM. READ's memory writes are left out of the trace.
+
+### Final:
+For the final checkpoint, I wrote three of the debugging aid services in `svc` in `src/execution.cpp`: DUMP_MEM, TRACE_ON and TRACE_OFF.
+DUMP_MEM checks every requested byte first and then prints them to stderr in rows of 16, each row starting with its address, while TRACE_ON and TRACE_OFF switch the `tracing` flag that `step()` checks before printing each trace line.
+I also wrote four test programs in `tests/`: `marwan_reset_sp_align`, `marwan_fault_bus_write_partial`, `marwan_services_read_write` and `marwan_undefined_svc`.
