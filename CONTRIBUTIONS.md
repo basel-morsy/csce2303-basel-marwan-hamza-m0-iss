@@ -39,7 +39,7 @@ I also made sure that ADCS and SBCS handle the incoming carry and update the fla
 
 ### Final:
 For the final checkpoint, I wrote the RAND service (0x32) in `svc` in `src/execution.cpp`, which returns the next xorshift32 value in r0, seeded from `--seed` in `src/main.cpp`.
-I also wrote the extensions demo program in `csce2303-m0-iss-student-cpp/csce2303-m0-iss-student-v1.1/Programs/extensions demo/demo.s` with its dump, and four test programs in `tests/`: `hamza_adds_carry_overflow`, `hamza_blx_function_pointer`, `hamza_invstate_bx` and `hamza_shift_by_register`.
+I also wrote the extensions demo program in `csce2303-m0-iss-student-cpp/csce2303-m0-iss-student-v1.1/Programs/extensions demo/demo.s` with its dump, and four test programs in `tests/`: `hamza_adds_carry_overflow`, `hamza_blx_function_pointer`, `hamza_invstate_bx` and `hamza_shift_by_register`. I also worked on the large_c program bonus as well as my individual bonus.
 I also worked on the comparison study with the team, and I am responsible for explaining its bubble sort difference (see the team note). My individual reflection is in `reflection_hamza.md`.
 
 
@@ -55,7 +55,7 @@ In `src/execution.cpp`, I wrote the `svc` function with the CP2 console services
 
 ### CP3:
 For CP3, I added the remaining Core services to `svc` in `src/execution.cpp`: READ, WRITE, INSTRET and DUMP_REGS.
-READ and WRITE return -9 for a bad descriptor, and fault with BUS when the buffer is outside mapped memory or a READ would write into ROM. READ's memory writes are left out of the trace.
+READ and WRITE return -9 for a bad descriptor, and fault with BUS when the buffer is outside mapped memory or a READ would write into ROM. READ's memory writes are left out of the trace. 
 
 ### Final:
 For the final checkpoint, I wrote three of the debugging aid services in `svc` in `src/execution.cpp`: DUMP_MEM, TRACE_ON and TRACE_OFF.
